@@ -1,0 +1,1 @@
+# nameless-gui-tool-for-diff-stdout
