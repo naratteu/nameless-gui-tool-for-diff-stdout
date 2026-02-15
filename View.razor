@@ -1,0 +1,62 @@
+@using BlazorMonaco.Editor
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@using System.Management.Automation
+@inject IJSRuntime js
+<style>
+    html,
+    body,
+    table,
+    .monaco-editor-container {
+        margin: 0px;
+        padding: 0px;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+    }
+
+    td {
+        width: 50vw
+    }
+
+    input {
+        width: 90%;
+    }
+</style>
+<table>
+    <thead>
+        <th>
+            <td><form @onsubmit='async () => await editor!.OriginalEditor.SetValue(await RunPwsh(original))'><input @bind=original /></form></td>
+            <td><form @onsubmit='async () => await editor!.ModifiedEditor.SetValue(await RunPwsh(modified))'><input @bind=modified /></form></td>
+        </th>
+    </thead>
+    <tbody>
+        <tr>
+            <td><StandaloneDiffEditor Id=@nameof(editor) @key=size @ref=editor OnDidInit=EditorOnDidInit /></td>
+        </tr>
+    </tbody>
+</table>
+@code {
+    async Task<string> RunPwsh(string sc)
+    {
+        using var pwsh = PowerShell.Create();
+        return string.Join(Environment.NewLine, await pwsh.AddScript(sc).InvokeAsync());
+    }
+    
+    StandaloneDiffEditor? editor;
+    DiffEditorModel? model;
+    string original = "", modified = "";
+    async Task EditorOnDidInit() => await editor!.SetModel(model ??= new()
+    {
+        Original = await BlazorMonaco.Editor.Global.CreateModel(js, "", null, nameof(original)),
+        Modified = await BlazorMonaco.Editor.Global.CreateModel(js, "", null, nameof(modified)),
+    });
+
+    (int w, int h) size;
+    [JSInvokable] public void OnResize(int w, int h) { size = (w, h); StateHasChanged(); }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await js.InvokeVoidAsync("window.resizeEvent", DotNetObjectReference.Create(this)); //dispose생략되있음.
+    }
+}
